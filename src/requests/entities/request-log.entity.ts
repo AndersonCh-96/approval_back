@@ -26,8 +26,8 @@ export class RequestLog {
   @JoinColumn({ name: 'action_by_id' })
   actionBy!: User;
 
-  @Column({ name: 'action_by_id', type: 'uuid' })
-  actionById!: string;
+  @Column({ name: 'action_by_id', type: 'int' })
+  actionById!: number;
 
   @Column({
     type: 'enum',

@@ -8,18 +8,19 @@ import {
   OneToMany,
   JoinColumn,
   Index,
+  PrimaryColumn,
 } from 'typeorm';
 import { Role } from '../../roles/entities/role.entity';
 
 @Entity('users')
-@Index('idx_users_name', ['name'])
-@Index('idx_users_boss', ['bossId'])
+// @Index('idx_users_name', ['displayName'])
+// @Index('idx_users_boss', ['bossId'])
 export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
+  @PrimaryColumn({type:'int'})
+  id!: number;
 
   @Column({ type: 'varchar', length: 255 })
-  name!: string;
+  displayName!: string;
 
   @Column({ type: 'varchar', length: 255, unique: true })
   email!: string;
@@ -27,25 +28,29 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password!: string;
 
-  @Column({ name: 'available_vacation_days', type: 'int', default: 14 })
-  availableVacationDays!: number;
+  // @Column({ name: 'available_vacation_days', type: 'int', default: 14 })
+  // availableVacationDays!: number;
 
-  @ManyToOne(() => Role, (role) => role.users, { eager: true })
-  @JoinColumn({ name: 'role_id' })
-  role!: Role;
+  // @ManyToOne(() => Role, (role) => role.users, { eager: true })
+  // @JoinColumn({ name: 'role_id' })
+  // role!: Role;
+  @Column({ type: 'simple-json' })
+  role!: string[];
 
-  @Column({ name: 'role_id', type: 'uuid' })
-  roleId!: string;
+  //  @Column({ name: 'role_id', type: 'uuid' })
+  //  roleId!: string;
 
-  @ManyToOne(() => User, (user) => user.subordinates, { nullable: true })
+  @ManyToOne(() => User, (user) => user.subordinates, { nullable: true, onDelete:'SET NULL' })
   @JoinColumn({ name: 'boss_id' })
   boss?: User;
 
-  @Column({ name: 'boss_id', type: 'uuid', nullable: true })
-  bossId?: string | null;
+  @Column({ name: 'boss_id', type: 'int', nullable: true })
+   bossId?: number | null;
 
   @OneToMany(() => User, (user) => user.boss)
   subordinates?: User[];
+
+  
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

@@ -20,31 +20,31 @@ export class NotificationsController {
     private readonly usersService: UsersService,
   ) {}
 
-  @Public()
-  @Sse('stream')
-  async stream(@Query('token') token: string): Promise<Observable<MessageEvent>> {
-    if (!token) {
-      throw new UnauthorizedException('Token required');
-    }
+  // @Public()
+  // @Sse('stream')
+  // async stream(@Query('token') token: string): Promise<Observable<MessageEvent>> {
+  //   if (!token) {
+  //     throw new UnauthorizedException('Token required');
+  //   }
 
-    let userId: string;
-    let roleId: string;
+  //   let userId: string;
+  //   let roleId: string;
 
-    try {
-      const payload = this.jwtService.verify(token);
-      const user = await this.usersService.findById(payload.sub);
-      if (!user) {
-        throw new UnauthorizedException('User not found');
-      }
-      userId = user.id;
-      roleId = user.roleId;
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
+  //   try {
+  //     const payload = this.jwtService.verify(token);
+  //     const user = await this.usersService.findById(payload.sub);
+  //     if (!user) {
+  //       throw new UnauthorizedException('User not found');
+  //     }
+  //     userId = user.id;
+  //     roleId = user.roleId;
+  //   } catch {
+  //     throw new UnauthorizedException('Invalid token');
+  //   }
 
-    return merge(
-      this.notificationsService.subscribeByUser(userId),
-      this.notificationsService.subscribeByRole(roleId),
-    );
-  }
+  //   return merge(
+  //     this.notificationsService.subscribeByUser(userId),
+  //     this.notificationsService.subscribeByRole(roleId),
+  //   );
+  // }
 }

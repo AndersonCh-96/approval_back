@@ -11,7 +11,6 @@ import {
   Index,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { Role } from '../../roles/entities/role.entity';
 import { RequestType } from '../../enums/request-type.enum';
 import { RequestStatus } from '../../enums/request-status.enum';
 import { VacationDetail } from './vacation-detail.entity';
@@ -32,8 +31,8 @@ export class Request {
   @JoinColumn({ name: 'user_id' })
   user!: User;
 
-  @Column({ name: 'user_id', type: 'uuid' })
-  userId!: string;
+  @Column({ name: 'user_id', type: 'int' })
+  userId!: number ;
 
   @Column({
     type: 'enum',
@@ -52,14 +51,10 @@ export class Request {
   @JoinColumn({ name: 'current_approver_id' })
   currentApprover?: User | null;
 
-  @Column({ name: 'current_approver_id', type: 'uuid', nullable: true })
-  currentApproverId?: string | null;
+  @Column({ name: 'current_approver_id', type: 'int', nullable: true })
+  currentApproverId?: number | null;
 
-  @ManyToOne(() => Role, { eager: true, nullable: true })
-  @JoinColumn({ name: 'target_role_id' })
-  targetRole?: Role | null;
-
-  @Column({ name: 'target_role_id', type: 'uuid', nullable: true })
+  @Column({ name: 'target_role_id', type: 'varchar', length: 50, nullable: true })
   targetRoleId?: string | null;
 
   @OneToOne(() => VacationDetail, (d) => d.request, { cascade: true, nullable: true })

@@ -30,49 +30,49 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto) {
-    const user = await this.validateUser(loginDto.email, loginDto.password);
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-    };
+    // const user = await this.validateUser(loginDto.email, loginDto.password);
+    // const payload: JwtPayload = {
+    //   sub: user.id,
+    //   email: user.email,
+    //   roleId: user.roleId,
+    // };
 
-    return {
-      access_token: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        roleId: user.roleId,
-      },
-    };
+    // return {
+    //   access_token: this.jwtService.sign(payload),
+    //   user: {
+    //     id: user.id,
+    //     name: user.name,
+    //     email: user.email,
+    //     role: user.role,
+    //     roleId: user.roleId,
+    //   },
+    // };
   }
 
   async register(registerDto: RegisterDto) {
-    const existingUser = await this.usersService.findByEmail(registerDto.email);
-    if (existingUser) {
-      throw new ConflictException('Email already exists');
-    }
-    const hashedPassword = await bcrypt.hash(registerDto.password, 10);
-    const user = await this.usersService.create({
-      ...registerDto,
-      password: hashedPassword,
-    });
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      roleId: user.roleId,
-    };
-    return {
-      access_token: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        roleId: user.roleId,
-      },
-    };
+    // const existingUser = await this.usersService.findByEmail(registerDto.email);
+    // if (existingUser) {
+    //   throw new ConflictException('Email already exists');
+    // }
+    // const hashedPassword = await bcrypt.hash(registerDto.password, 10);
+    // const user = await this.usersService.create({
+    //   ...registerDto,
+    //   password: hashedPassword,
+    // });
+    // const payload: JwtPayload = {
+    //   sub: user.id,
+    //   email: user.email,
+    //   roleId: user.roleId,
+    // };
+    // return {
+    //   access_token: this.jwtService.sign(payload),
+    //   user: {
+    //     id: user.id,
+    //     name: user.name,
+    //     email: user.email,
+    //     role: user.role,
+    //     roleId: user.roleId,
+    //   },
+    // };
   }
 }

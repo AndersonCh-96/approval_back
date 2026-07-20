@@ -25,15 +25,15 @@ export class AuthController {
   ) {
     const result = await this.authService.login(loginDto);
 
-    res.cookie('access_token', result.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000,
-      path: '/',
-    });
+    // res.cookie('access_token', result.access_token, {
+    //   httpOnly: true,
+    //   secure: process.env.NODE_ENV === 'production',
+    //   sameSite: 'lax',
+    //   maxAge: 24 * 60 * 60 * 1000,
+    //   path: '/',
+    // });
 
-    return { access_token: result.access_token, user: result.user };
+    // return { access_token: result.access_token, user: result.user };
   }
 
   @Public()
@@ -42,16 +42,16 @@ export class AuthController {
     @Body() registerDto: RegisterDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.register(registerDto);
+  //   const result = await this.authService.register(registerDto);
 
-    res.cookie('access_token', result.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000,
-      path: '/',
-    });
+  //   res.cookie('access_token', result.access_token, {
+  //     httpOnly: true,
+  //     secure: process.env.NODE_ENV === 'production',
+  //     sameSite: 'lax',
+  //     maxAge: 24 * 60 * 60 * 1000,
+  //     path: '/',
+  //   });
 
-    return { access_token: result.access_token, user: result.user };
+  //   return { access_token: result.access_token, user: result.user };
   }
 }

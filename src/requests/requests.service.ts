@@ -12,7 +12,6 @@ import { VacationDetail } from './entities/vacation-detail.entity';
 import { MoneyAdvanceDetail } from './entities/money-advance-detail.entity';
 import { RequestLog } from './entities/request-log.entity';
 import { UsersService } from '../users/users.service';
-import { RolesService } from '../roles/roles.service';
 import { RequestType } from '../enums/request-type.enum';
 import { RequestStatus } from '../enums/request-status.enum';
 import { LogAction } from '../enums/log-action.enum';
@@ -40,14 +39,12 @@ export class RequestsService {
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
-    @Inject(forwardRef(() => RolesService))
-    private readonly rolesService: RolesService,
     private readonly notificationsService: NotificationsService,
   ) {}
 
   async createVacationRequest(
     createDto: CreateVacationRequestDto,
-    userId: string,
+    userId: number,
   ) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -59,22 +56,22 @@ export class RequestsService {
         throw new NotFoundException('User not found');
       }
 
-      const totalDays = this.calculateDays(
-        createDto.startDate,
-        createDto.endDate,
-      );
+      // const totalDays = this.calculateDays(
+      //   createDto.startDate,
+      //   createDto.endDate,
+      // );
 
-      if (totalDays > 7) {
-        throw new BadRequestException(
-          'Vacation request cannot exceed 7 days',
-        );
-      }
+      // if (totalDays > 7) {
+      //   throw new BadRequestException(
+      //     'Vacation request cannot exceed 7 days',
+      //   );
+      // }
 
-      if (user.availableVacationDays < totalDays) {
-        throw new BadRequestException(
-          `Insufficient vacation days. Available: ${user.availableVacationDays}, Requested: ${totalDays}`,
-        );
-      }
+      // if (user.availableVacationDays < totalDays) {
+      //   throw new BadRequestException(
+      //     `Insufficient vacation days. Available: ${user.availableVacationDays}, Requested: ${totalDays}`,
+      //   );
+      //}
 
       const request = queryRunner.manager.create(Request, {
         userId: userId,
@@ -85,12 +82,8 @@ export class RequestsService {
       });
 
       if (!user.bossId) {
-        const rrhhRole = await this.rolesService.findByName(RoleName.RRHH);
-        if (!rrhhRole) {
-          throw new NotFoundException('RRHH role not found');
-        }
         request.currentApproverId = null;
-        request.targetRoleId = rrhhRole.id;
+        request.targetRoleId = RoleName.RRHH;
       }
 
       const savedRequest = await queryRunner.manager.save(request);
@@ -99,7 +92,7 @@ export class RequestsService {
         requestId: savedRequest.id,
         startDate: new Date(createDto.startDate),
         endDate: new Date(createDto.endDate),
-        totalDays,
+        // totalDays,
       });
 
       await queryRunner.manager.save(vacationDetail);
@@ -115,9 +108,9 @@ export class RequestsService {
       await queryRunner.commitTransaction();
 
       const created = await this.findById(savedRequest.id);
-      if (created) {
-        this.emitNotification(created, 'SUBMITTED');
-      }
+      // if (created) {
+      //   this.emitNotification(created, 'SUBMITTED');
+      // }
 
       return created;
     } catch (error) {
@@ -130,7 +123,7 @@ export class RequestsService {
 
   async createMoneyAdvanceRequest(
     createDto: CreateMoneyAdvanceRequestDto,
-    userId: string,
+    userId: number,
   ) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -162,12 +155,8 @@ export class RequestsService {
       });
 
       if (!user.bossId) {
-        const contadorRole = await this.rolesService.findByName(RoleName.CONTADOR);
-        if (!contadorRole) {
-          throw new NotFoundException('Contador role not found');
-        }
         request.currentApproverId = null;
-        request.targetRoleId = contadorRole.id;
+        request.targetRoleId = RoleName.CONTADOR;
       }
 
       const savedRequest = await queryRunner.manager.save(request);
@@ -191,9 +180,9 @@ export class RequestsService {
       await queryRunner.commitTransaction();
 
       const created = await this.findById(savedRequest.id);
-      if (created) {
-        this.emitNotification(created, 'SUBMITTED');
-      }
+      // if (created) {
+      //   this.emitNotification(created, 'SUBMITTED');
+      // }
 
       return created;
     } catch (error) {
@@ -204,7 +193,7 @@ export class RequestsService {
     }
   }
 
-  async approve(requestId: string, approverId: string, dto: ApproveRequestDto) {
+  async approve(requestId: string, approverId: number, dto: ApproveRequestDto) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction('SERIALIZABLE');
@@ -212,7 +201,7 @@ export class RequestsService {
     try {
       const request = await queryRunner.manager.findOne(Request, {
         where: { id: requestId },
-        relations: ['user', 'currentApprover', 'targetRole'],
+        relations: ['user', 'currentApprover'],
       });
 
       if (!request) {
@@ -230,9 +219,13 @@ export class RequestsService {
         throw new NotFoundException('Approver not found');
       }
 
-      const canApprove =
-        request.currentApproverId === approverId ||
-        (request.targetRoleId && approver.roleId === request.targetRoleId);
+      const isDirectApprover = request.currentApproverId === approverId;
+
+      const isRoleApprover = request.targetRoleId
+        ? approver.role.includes(request.targetRoleId)
+        : false;
+
+      const canApprove = isDirectApprover || isRoleApprover;
 
       if (!canApprove) {
         throw new BadRequestException(
@@ -240,25 +233,10 @@ export class RequestsService {
         );
       }
 
-      const isApprovingByRole =
-        request.targetRoleId && approver.roleId === request.targetRoleId;
-
-      if (isApprovingByRole) {
+      if (isRoleApprover) {
         await queryRunner.manager.update(Request, requestId, {
           status: RequestStatus.APPROVED,
         });
-
-        if (request.type === RequestType.VACATION) {
-          await queryRunner.manager
-            .createQueryBuilder()
-            .update('users')
-            .set({
-              availableVacationDays: () =>
-                `available_vacation_days - ${request.vacationDetail?.totalDays || 0}`,
-            })
-            .where('id = :id', { id: request.userId })
-            .execute();
-        }
       } else {
         if (approver.bossId) {
           await queryRunner.manager.update(Request, requestId, {
@@ -269,19 +247,9 @@ export class RequestsService {
           let targetRoleId: string | null = null;
 
           if (request.type === RequestType.VACATION) {
-            const rrhhRole = await this.rolesService.findByName(RoleName.RRHH);
-            if (!rrhhRole) {
-              throw new NotFoundException('RRHH role not found');
-            }
-            targetRoleId = rrhhRole.id;
+            targetRoleId = RoleName.RRHH;
           } else if (request.type === RequestType.MONEY_ADVANCE) {
-            const contadorRole = await this.rolesService.findByName(
-              RoleName.CONTADOR,
-            );
-            if (!contadorRole) {
-              throw new NotFoundException('Contador role not found');
-            }
-            targetRoleId = contadorRole.id;
+            targetRoleId = RoleName.CONTADOR;
           }
 
           await queryRunner.manager.update(Request, requestId, {
@@ -302,10 +270,10 @@ export class RequestsService {
       await queryRunner.commitTransaction();
 
       const updated = await this.findById(requestId);
-      if (updated) {
-        const eventType = updated.status === RequestStatus.APPROVED ? 'APPROVED' : 'NEW_PENDING';
-        this.emitNotification(updated, eventType);
-      }
+      // if (updated) {
+      //   const eventType = updated.status === RequestStatus.APPROVED ? 'APPROVED' : 'NEW_PENDING';
+      //   this.emitNotification(updated, eventType);
+      // }
 
       return updated;
     } catch (error) {
@@ -318,7 +286,7 @@ export class RequestsService {
 
   async reject(
     requestId: string,
-    rejecterId: string,
+    rejecterId: number,
     dto: ApproveRequestDto,
   ) {
     const queryRunner = this.dataSource.createQueryRunner();
@@ -328,7 +296,7 @@ export class RequestsService {
     try {
       const request = await queryRunner.manager.findOne(Request, {
         where: { id: requestId },
-        relations: ['user', 'currentApprover', 'targetRole'],
+        relations: ['user', 'currentApprover'],
       });
 
       if (!request) {
@@ -346,9 +314,13 @@ export class RequestsService {
         throw new NotFoundException('Rejecter not found');
       }
 
-      const canReject =
-        request.currentApproverId === rejecterId ||
-        (request.targetRoleId && rejecter.roleId === request.targetRoleId);
+      const isDirectRejecter = request.currentApproverId === rejecterId;
+
+      const isRoleRejecter = request.targetRoleId
+        ? rejecter.role.includes(request.targetRoleId)
+        : false;
+
+      const canReject = isDirectRejecter || isRoleRejecter;
 
       if (!canReject) {
         throw new BadRequestException(
@@ -371,9 +343,9 @@ export class RequestsService {
       await queryRunner.commitTransaction();
 
       const updated = await this.findById(requestId);
-      if (updated) {
-        this.emitNotification(updated, 'REJECTED');
-      }
+      // if (updated) {
+      //   this.emitNotification(updated, 'REJECTED');
+      // }
 
       return updated;
     } catch (error) {
@@ -389,10 +361,7 @@ export class RequestsService {
       where: { id },
       relations: [
         'user',
-        'user.role',
         'currentApprover',
-        'currentApprover.role',
-        'targetRole',
         'vacationDetail',
         'moneyAdvanceDetail',
         'logs',
@@ -409,7 +378,6 @@ export class RequestsService {
       .createQueryBuilder('request')
       .leftJoinAndSelect('request.user', 'user')
       .leftJoinAndSelect('request.currentApprover', 'currentApprover')
-      .leftJoinAndSelect('request.targetRole', 'targetRole')
       .orderBy('request.createdAt', 'DESC');
 
     if (type) {
@@ -520,7 +488,6 @@ export class RequestsService {
       .createQueryBuilder('request')
       .leftJoinAndSelect('request.user', 'user')
       .leftJoinAndSelect('request.currentApprover', 'currentApprover')
-      .leftJoinAndSelect('request.targetRole', 'targetRole')
       .where('request.userId = :userId', { userId })
       .orderBy('request.createdAt', 'DESC');
 
@@ -557,11 +524,10 @@ export class RequestsService {
       .createQueryBuilder('request')
       .leftJoinAndSelect('request.user', 'user')
       .leftJoinAndSelect('request.currentApprover', 'currentApprover')
-      .leftJoinAndSelect('request.targetRole', 'targetRole')
       .where('request.status = :status', { status: RequestStatus.PENDING })
       .andWhere(
-        '(request.currentApproverId = :approverId OR request.targetRoleId = :roleId)',
-        { approverId, roleId: approver.roleId },
+        '(request.currentApproverId = :approverId OR request.targetRoleId IN (:...roles))',
+        { approverId, roles: approver.role?.length ? approver.role : ['__none__'] },
       );
 
     if (type) {
@@ -607,51 +573,51 @@ export class RequestsService {
     return diffDays;
   }
 
-  private emitNotification(request: Request, action: string) {
-    const label = request.type === RequestType.VACATION ? 'Vacaciones' : 'Adelanto';
+  // private emitNotification(request: Request, action: string) {
+  //   const label = request.type === RequestType.VACATION ? 'Vacaciones' : 'Adelanto';
 
-    const event: NotificationEvent = {
-      type: action as NotificationEvent['type'],
-      title: this.getNotificationTitle(action, label),
-      message: `${request.user?.name} - ${label}`,
-      requestId: request.id,
-      requestType: request.type,
-      timestamp: new Date().toISOString(),
-    };
+  //   const event: NotificationEvent = {
+  //     type: action as NotificationEvent['type'],
+  //     title: this.getNotificationTitle(action, label),
+  //     message: `${request.user?.name} - ${label}`,
+  //     requestId: request.id,
+  //     requestType: request.type,
+  //     timestamp: new Date().toISOString(),
+  //   };
 
-    if (action === 'SUBMITTED' && request.currentApproverId) {
-      this.notificationsService.notifyUser(request.currentApproverId, event);
-    }
-    if (action === 'SUBMITTED' && request.targetRoleId) {
-      this.notificationsService.notifyRole(request.targetRoleId, {
-        ...event,
-        type: 'DEPARTMENT_PENDING',
-        title: `Nueva solicitud de ${label} pendiente en tu departamento`,
-      });
-    }
-    if (action === 'NEW_PENDING' && request.currentApproverId) {
-      this.notificationsService.notifyUser(request.currentApproverId, event);
-    }
-    if (action === 'NEW_PENDING' && request.targetRoleId) {
-      this.notificationsService.notifyRole(request.targetRoleId, {
-        ...event,
-        type: 'DEPARTMENT_PENDING',
-        title: `Solicitud de ${label} pendiente en tu departamento`,
-      });
-    }
-    if (action === 'APPROVED') {
-      this.notificationsService.notifyUser(request.userId, {
-        ...event,
-        title: `Tu solicitud de ${label} fue aprobada`,
-      });
-    }
-    if (action === 'REJECTED') {
-      this.notificationsService.notifyUser(request.userId, {
-        ...event,
-        title: `Tu solicitud de ${label} fue rechazada`,
-      });
-    }
-  }
+  //   if (action === 'SUBMITTED' && request.currentApproverId) {
+  //     this.notificationsService.notifyUser(request.currentApproverId, event);
+  //   }
+  //   if (action === 'SUBMITTED' && request.targetRoleId) {
+  //     this.notificationsService.notifyRole(request.targetRoleId, {
+  //       ...event,
+  //       type: 'DEPARTMENT_PENDING',
+  //       title: `Nueva solicitud de ${label} pendiente en tu departamento`,
+  //     });
+  //   }
+  //   if (action === 'NEW_PENDING' && request.currentApproverId) {
+  //     this.notificationsService.notifyUser(request.currentApproverId, event);
+  //   }
+  //   if (action === 'NEW_PENDING' && request.targetRoleId) {
+  //     this.notificationsService.notifyRole(request.targetRoleId, {
+  //       ...event,
+  //       type: 'DEPARTMENT_PENDING',
+  //       title: `Solicitud de ${label} pendiente en tu departamento`,
+  //     });
+  //   }
+  //   if (action === 'APPROVED') {
+  //     this.notificationsService.notifyUser(request.userId, {
+  //       ...event,
+  //       title: `Tu solicitud de ${label} fue aprobada`,
+  //     });
+  //   }
+  //   if (action === 'REJECTED') {
+  //     this.notificationsService.notifyUser(request.userId, {
+  //       ...event,
+  //       title: `Tu solicitud de ${label} fue rechazada`,
+  //     });
+  //   }
+  // }
 
   private getNotificationTitle(action: string, label: string): string {
     switch (action) {
